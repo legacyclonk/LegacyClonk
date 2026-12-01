@@ -2295,39 +2295,31 @@ int SortRank(const char *szElement, const char *szSortList)
 
 bool C4Group::Sort(const char *szSortList)
 {
-	bool fBubble;
-	C4GroupEntry *centry, *prev, *next, *nextnext;
-
 	if (!szSortList || !szSortList[0]) return false;
 
 	if (StdOutput) std::println("Sorting...");
 
-	do
+	// Collect entries with their sort rank (computed once per entry; a bubble sort here was quadratic)
+	std::vector<std::pair<int, C4GroupEntry *>> entries;
+	for (C4GroupEntry *centry = FirstEntry; centry; centry = centry->Next)
+		entries.emplace_back(SortRank(centry->FileName, szSortList), centry);
+
+	// primary sort by file list (higher rank first), secondary sort by filename; stable like the former bubble sort
+	std::stable_sort(entries.begin(), entries.end(), [](const auto &a, const auto &b)
 	{
-		fBubble = false;
+		if (a.first != b.first) return a.first > b.first;
+		return stricmp(a.second->FileName, b.second->FileName) < 0;
+	});
 
-		for (prev = nullptr, centry = FirstEntry; centry; prev = centry, centry = next)
-			if ((next = centry->Next))
-			{
-				// primary sort by file list
-				int iS1 = SortRank(centry->FileName, szSortList);
-				int iS2 = SortRank(next->FileName, szSortList);
-				if (iS1 > iS2) continue;
-				// secondary sort by filename
-				if (iS1 == iS2)
-					if (stricmp(centry->FileName, next->FileName) <= 0) continue;
-				// wrong order: Swap!
-				nextnext = next->Next;
-				if (prev) prev->Next = next;
-				else FirstEntry = next;
-				next->Next = centry;
-				centry->Next = nextnext;
-				next = nextnext;
-
-				fBubble = true;
-				Modified = true;
-			}
-	} while (fBubble);
+	// Relink in new order
+	C4GroupEntry **link = &FirstEntry;
+	for (const auto &[rank, centry] : entries)
+	{
+		if (*link != centry) Modified = true;
+		*link = centry;
+		link = &centry->Next;
+	}
+	*link = nullptr;
 
 	return true;
 }

@@ -197,6 +197,10 @@ bool C4ObjectInfo::Save(C4Group &hGroup, bool fStoreTiny, C4DefList *pDefs)
 			}
 		}
 	}
+	// Unchanged since loading: Only infos that took part in this round or got a new portrait can have changed.
+	// Skipping them avoids extracting, rewriting and recompressing every crew group of large player files.
+	if (!WasInAction && !pNewPortrait && hGroup.FindEntry(Filename))
+		return true;
 	// Set temp group file name
 	SCopy(Filename, szTempGroup);
 	MakeTempFilename(szTempGroup);

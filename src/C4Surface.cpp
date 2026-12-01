@@ -469,9 +469,20 @@ std::optional<StdBitmap> C4Surface::CloneToBitmap(const bool withAlpha, bool app
 	if (fPrimary && pGL)
 	{
 		// Take shortcut. FIXME: Check Endian
-		for (int y = 0; y < realHgt; ++y)
+		// Read the whole frame at once: one glReadPixels call per row stalls the GPU pipeline per row,
+		// which takes seconds on high-resolution (e.g. Retina) screens.
+		GLint oldPackAlignment;
+		glGetIntegerv(GL_PACK_ALIGNMENT, &oldPackAlignment);
+		glPixelStorei(GL_PACK_ALIGNMENT, 1);
+		glReadPixels(0, 0, realWdt, realHgt, withAlpha ? GL_BGRA : GL_BGR, GL_UNSIGNED_BYTE, result->GetBytes());
+		glPixelStorei(GL_PACK_ALIGNMENT, oldPackAlignment);
+
+		// OpenGL rows are bottom-up; flip them
+		const std::size_t rowSize{static_cast<std::size_t>(realWdt) * (withAlpha ? 4 : 3)};
+		auto *const bytes = static_cast<std::uint8_t *>(result->GetBytes());
+		for (int y = 0; y < realHgt / 2; ++y)
 		{
-			glReadPixels(0, realHgt - y, realWdt, 1, withAlpha ? GL_BGRA : GL_BGR, GL_UNSIGNED_BYTE, result->GetPixelAddr(0, y));
+			std::swap_ranges(bytes + y * rowSize, bytes + (y + 1) * rowSize, bytes + (realHgt - 1 - y) * rowSize);
 		}
 	}
 	else
