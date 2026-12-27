@@ -58,8 +58,6 @@ C4Application::~C4Application()
 {
 	// clear gamepad
 	delete pGamePadControl;
-	// flush loggers
-	spdlog::apply_all([](const auto &logger) { logger->flush(); });
 	// Launch editor
 	if (launchEditor)
 	{
@@ -328,6 +326,8 @@ void C4Application::Clear()
 	Console.Clear();
 	// The very final stuff
 	CStdApp::Clear();
+	// Flush before static teardown destroys the console sink's mutex.
+	spdlog::apply_all([](const auto &logger) { logger->flush(); });
 }
 
 bool C4Application::OpenGame()
