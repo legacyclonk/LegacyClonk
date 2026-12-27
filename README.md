@@ -46,11 +46,13 @@ cmake --build build
 ```
 
 #### macOS
-Configure with CMake
+Configure with CMake in a fresh build directory.
 ```bash
 export LLVM_PREFIX="$(brew --prefix llvm@22)"
 export NINJA_PREFIX="$(brew --prefix ninja)"
-cmake . -B build -DCMAKE_TOOLCHAIN_FILE=$PWD/autobuild/platforms/clang_mac.cmake
+cmake -S . -B build -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/autobuild/platforms/clang_mac.cmake" \
+  -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
 ```
 
 Compile with CMake
@@ -58,26 +60,22 @@ Compile with CMake
 cmake --build build
 ```
 
-Create the `.app`-bundle
-```bash
-DESTDIR=build/destdir cmake --build build --target install
-```
-
-The `clonk.app` should be generated at `build/destdir/usr/local/clonk.app`.
+Install the app bundle into the game folder in step 2 below.
 
 
 ### Setup game folder
 The engine needs various files to run placed next to the engine binary.
 The cleanest way is to create and setup a game folder somewhere outside of the source code repository.
 
-If you want to use an existing game folder (e.g. obtained via the simple binary [Installation](#Installation)) use that folder instead and only do step 2.
+On Windows and Linux, you can reuse an existing [installation](#installation) and do only step 2.
+On macOS, use a fresh folder to avoid overwriting an existing `clonk.app` or `c4group`.
 
 1. Create an empty folder at the desired location.
 The guide assumes the directory path to be `~/clonk`.
-1. Create a symbolic link to the binary in the folder
+1. Put the executable in the game folder. Run the command from the repository root.
 	- Windows: `New-Item -ItemType Symlink -Path ~/clonk/MyClonk.exe -Target build/clonk.exe` (needs to be run in a terminal with administrator rights)
-	- Linux: `ln -s build/clonk ~/clonk/myclonk`
-	- macOS: `ln -s build/clonk.app ~/clonk/myclonk.app`
+	- Linux: `ln -s "$PWD/build/clonk" ~/clonk/myclonk`
+	- On macOS, run `cmake --install build --prefix "$HOME/clonk"` after each build.
 1. Create symbolic links to [Graphics.c4g](planet/Graphics.c4g) and [System.c4g](planet/System.c4g). Without them, the engine won’t start.
 	- Windows
 	```PowerShell
@@ -87,7 +85,7 @@ The guide assumes the directory path to be `~/clonk`.
 
 	- Linux / macOS
 	```bash
-	ln -s planet/Graphics.c4g planet/System.c4g ~/clonk
+	ln -s "$PWD/planet/Graphics.c4g" "$PWD/planet/System.c4g" ~/clonk
 	```
 1. Get official content (optional, but can’t play without some content)
 	- Pre-built: Extract `lc_content.zip` from the [latest release](https://github.com/legacyclonk/content/releases/latest) in the game folder.
